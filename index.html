@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>荒碎的下载中心</title>
+    <style>
+        /* 基础页面样式 */
+        body { 
+            font-family: "Microsoft YaHei", sans-serif; 
+            max-width: 1000px; 
+            margin: 40px auto; 
+            padding: 0 20px; 
+            background-color: #f4f6f8; 
+            color: #333;
+        }
+
+        /* 顶部搜索框 */
+        .search-container {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background-color: #f4f6f8;
+            padding: 15px 0;
+            margin-bottom: 10px;
+        }
+        .search-input {
+            width: 100%;
+            padding: 14px 20px;
+            font-size: 16px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+        }
+        .search-input:focus {
+            border-color: #0366d6;
+            box-shadow: 0 0 0 3px rgba(3, 102, 214, 0.1);
+        }
+
+        /* 卡片容器 */
+        .card-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-height: 50vh;
+        }
+
+        /* 单个卡片 */
+        .card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 16px;
+            display: flex;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            border: 1px solid #eaeaea;
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+
+        /* 图标 */
+        .card-icon {
+            width: 80px;
+            height: 80px;
+            flex-shrink: 0;
+            margin-right: 20px;
+            border-radius: 8px;
+            background-color: #f0f0f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .card-icon img { width: 100%; height: 100%; object-fit: cover; }
+        .card-icon .emoji-icon { font-size: 40px; }
+
+        /* 内容 */
+        .card-content { flex-grow: 1; display: flex; flex-direction: column; }
+        .card-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 6px;
+        }
+        .card-title { font-size: 18px; font-weight: bold; color: #222; margin: 0; text-decoration: none; }
+        .card-title:hover { color: #0366d6; }
+
+        /* 按钮通用 */
+        .card-action { text-align: right; flex-shrink: 0; margin-left: 15px; }
+        
+        /* 绿色下载按钮 */
+        .download-btn {
+            background: #28a745; color: white; padding: 6px 16px;
+            border-radius: 4px; text-decoration: none; font-size: 14px;
+            display: inline-block; transition: background 0.2s; border: none; cursor: pointer;
+        }
+        .download-btn:hover { background: #218838; }
+
+        /* ✨ 蓝色观看按钮 */
+        .watch-btn {
+            background: #0366d6; color: white; padding: 6px 16px;
+            border-radius: 4px; text-decoration: none; font-size: 14px;
+            display: inline-block; transition: background 0.2s; border: none; cursor: pointer;
+        }
+        .watch-btn:hover { background: #0056b3; }
+
+        .card-author { font-size: 13px; color: #888; margin-bottom: 8px; }
+        .card-desc { font-size: 14px; color: #555; line-height: 1.5; margin-bottom: 12px; }
+
+        .card-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+        .tag { font-size: 12px; color: #666; background: #f0f0f0; padding: 2px 8px; border-radius: 4px; }
+        
+        /* 底部声明 */
+        .footer-notice {
+            text-align: center; margin-top: 40px; margin-bottom: 20px;
+            padding: 20px; background: #fff; border-radius: 8px;
+            border: 1px dashed #ff9800; color: #d32f2f;
+            font-weight: bold; font-size: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        }
+
+        /* 无结果提示 */
+        .no-result { text-align: center; padding: 40px; color: #999; font-size: 16px; display: none; }
+
+        /* 弹窗样式 */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6); z-index: 1000;
+            justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s ease;
+        }
+        .modal-overlay.active { display: flex; opacity: 1; }
+        .modal-content {
+            background: #f4f6f8; width: 90%; max-width: 900px; max-height: 90vh;
+            border-radius: 12px; overflow-y: auto; position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transform: translateY(20px); transition: transform 0.3s ease;
+            display: flex; flex-direction: column;
+        }
+        .modal-overlay.active .modal-content { transform: translateY(0); }
+        .modal-close {
+            position: absolute; top: 15px; right: 20px; font-size: 30px;
+            color: #666; cursor: pointer; line-height: 1; z-index: 10;
+        }
+        .modal-close:hover { color: #f44336; }
+
+        /* 弹窗头部 */
+        .modal-header { background: #fff; padding: 30px; display: flex; gap: 20px; border-bottom: 1px solid #eaeaea; }
+        .modal-header-icon { width: 120px; height: 120px; border-radius: 12px; background: #f0f0f0; flex-shrink: 0; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .modal-header-icon img { width: 100%; height: 100%; object-fit: cover; }
+        .modal-header-icon .emoji-icon { font-size: 60px; display: flex; justify-content: center; align-items: center; height: 100%; }
+        
+        .modal-header-info { flex-grow: 1; }
+        .modal-header-info h2 { margin: 0 0 10px 0; font-size: 28px; color: #222; }
+        .modal-header-info .modal-author { color: #888; margin-bottom: 15px; font-size: 14px; }
+        .modal-tags-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+        
+        /* 弹窗内下载按钮 */
+        .modal-download-btn {
+            background: #ff6a00; color: white; padding: 10px 24px; border-radius: 6px;
+            text-decoration: none; font-size: 16px; font-weight: bold;
+            display: inline-block; transition: background 0.2s; border: none; cursor: pointer;
+            box-shadow: 0 4px 10px rgba(255, 106, 0, 0.3);
+        }
+        .modal-download-btn:hover { background: #e65c00; }
+
+        /* 弹窗内容 */
+        .modal-body { background: #f4f6f8; padding: 20px; flex-grow: 1; }
+        .modal-body-inner { background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); color: #444; line-height: 1.8; }
+        .modal-body-inner h3 { border-bottom: 2px solid #eee; padding-bottom: 10px; color: #333; margin-top: 0;}
+        .modal-body-inner p { white-space: pre-wrap; }
+
+        /* 视频播放器 */
+        .video-container {
+            margin-top: 15px;
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #000;
+            display: none;
+        }
+        .video-container video {
+            width: 100%;
+            max-height: 500px;
+            display: block;
+        }
+        
+        /* 底部退出按钮 */
+        .modal-footer {
+            padding: 15px 20px;
+            background: #fff;
+            border-top: 1px solid #eaeaea;
+            text-align: center;
+            border-radius: 0 0 12px 12px;
+        }
+        .exit-btn {
+            background: #6c757d;
+            color: white;
+            padding: 10px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .exit-btn:hover { background: #5a6268; }
+    </style>
+</head>
+<body>
+
+    <h2>📁 荒碎的下载中心</h2>
+
+    <div class="search-container">
+        <input type="text" id="searchInput" class="search-input" placeholder="🔍 搜索资源名称或作者...">
+    </div>
+
+    <div class="card-list" id="cardList"></div>
+    <div class="no-result" id="noResult">没有找到相关资源，换个关键词试试吧~</div>
+    <div class="footer-notice">⚠️ 郑重声明：所有整合包都为免费分享，如果收费就等飞吧！</div>
+
+    <!-- 详情页弹窗 -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal()">×</span>
+            <div class="modal-header">
+                <div class="modal-header-icon" id="mIcon"></div>
+                <div class="modal-header-info">
+                    <h2 id="mTitle">标题</h2>
+                    <div class="modal-author" id="mAuthor">作者</div>
+                    <div class="modal-tags-row" id="mTags"></div>
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <button id="mBtn" class="modal-download-btn">下载到本地</button>
+                        <span style="color: #888; font-size: 14px;">↓ <span id="mCount"></span> 次下载</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="modal-body-inner">
+                    <h3>📖 简介</h3>
+                    <p id="mDesc">这里是简介内容...</p>
+                    
+                    <!-- 视频播放器容器 -->
+                    <div class="video-container" id="mVideoContainer">
+                        <video id="mVideoPlayer" controls></video>
+                    </div>
+                </div>
+            </div>
+            <!-- 底部退出按钮 -->
+            <div class="modal-footer">
+                <button class="exit-btn" onclick="closeModal()">关闭并退出</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 🌟 数据区：已改回原本的 fileName 直链下载方式
+        // ==========================================
+        const fileData = [
+            { 
+                title: "[神道传说]GodRoad-人类群星闪耀时 0.8.2", 
+                author: "WhisperStarlight", 
+                desc: "在本整合包内，玩家将踏上神道开启晋升之路一步步走上9阶半神 整合包在玩家击杀凋灵制作出神赐行囊后踏上神道正式开始。", 
+                fileName: "[神道传说]GodRoad-人类群星闪耀时 0.8.2.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/aRXPR9f0/05894bcbb8100dfa9ee4c227468d780ed129ec73_96.webp", 
+                emoji: "💎", 
+                tags: ["服务端+客户端", "装备", "魔法", "科技", "Forge"], 
+                downloadCount: "9178" 
+            },
+            { 
+                title: "【v0.8】奥特宇宙100天", 
+                author: "神", 
+                desc: "变身成为光打败怪兽。", 
+                fileName: "【v0.8】奥特宇宙100天.zip", 
+                icon: "https://ts1.tc.mm.bing.net/th/id/R-C.8bfec7bab738318bfe62729caf4fc123?rik=%2b5rT9iV6PvG5yA&riu=http%3a%2f%2fpuui.qpic.cn%2fvcover_vt_pic%2f0%2feysky7xhhl4tntc1567586169%2f0&ehk=3oiI32XcN8OP62ZQUkNL2NEXM1TYXpnunWcUfKve0%2fQ%3d&risl=&pid=ImgRaw&r=0", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "【闻人免费版】咒术回战任务整合包V4", 
+                author: "闻人", 
+                desc: "该整合包让你体验《咒术回战》的世界，包含角色动画和可自定义的城市。核心模组为Orca开发的《咒术工艺》（咒术格斗）。其中包含了各式各样的咒灵，等待你去击败！", 
+                fileName: "【闻人免费版】咒术回战任务整合包V4.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/m1jtX4nI/5e3048f95724cf730c13a303b38a443a031eab5f_96.webp", 
+                emoji: "🧸", 
+                tags: ["客户端", "战斗", "Forge", "NeoForge"], 
+                downloadCount: "1.9万" 
+            },
+            { 
+                title: "Chapter of Yuusha Ⅲ 勇者之章Ⅲ", 
+                author: "Lovin", 
+                desc: "Chapter of Yuusha Ⅲ （ 勇者之章Ⅲ ） 整合包发布！", 
+                fileName: "Chapter of Yuusha Ⅲ 勇者之章Ⅲ v3.13.15 客户端导入包（稳定版本）.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/KgeSn4uG/70ba3bda8469887e96cdbf10fd7000450272cce8_96.webp", 
+                emoji: "🧸", 
+                tags: ["客户端", "战斗", "任务", "挑战"], 
+                downloadCount: "1.9万" 
+            },
+            { 
+                title: "沉浸战斗v4.2.9", 
+                author: "Latxx", 
+                desc: "史诗战斗冒险整合包", 
+                fileName: "沉浸战斗v4.2.9.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/aa8zTitm/6ec77b1e2048db82655376070e379e0307a7fb72_96.webp", 
+                emoji: "💎", 
+                tags: ["服务端+客户端", "装备", "魔法", "科技", "Forge"], 
+                downloadCount: "9178" 
+            },
+            { 
+                title: "刀剑神域整合包v1.0", 
+                author: "未知", 
+                desc: "只有在游戏中攻略位于浮游城“艾恩葛朗特”最顶层的第100层Boss才能离开；若在游戏中死亡，现实中的身体也会因设备破坏脑部而死亡", 
+                fileName: "刀剑神域整合包v1.0.zip", 
+                icon: "https://ts2.tc.mm.bing.net/th/id/OIP-C.bPHSd28MZ_zyjKJH6ZPtZAHaEK?r=0&rs=1&pid=ImgDetMain&o=7&rm=3", 
+                emoji: "💎", 
+                tags: ["服务端+客户端", "装备", "魔法", "科技", "Forge"], 
+                downloadCount: "9178" 
+            },
+            { 
+                title: "刀剑异闻录", 
+                author: "TheFlareStar", 
+                desc: "新时代拔刀剑魔改整合", 
+                fileName: "刀剑异闻录.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/azgobsBN/db36172916a30698ab516467be0b87771ba33023.png", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "登神者：天阶咏叹v1.6.1fix", 
+                author: "折纸散人", 
+                desc: "孤身一人立于始源之初的天地，彷徨半生只为寻得登神之阶梯。", 
+                fileName: "登神者：天阶咏叹v1.6.1fix（常规导入包，拖入启动器下载安装）.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/IZMcyvTb/856c41bc90cdc995fa536bc0eeb42e79b532c9b9_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "烦人的村民", 
+                author: "villager-dusk", 
+                desc: "Java版高质量Minecraft整合包、烦村整合包，以热血动作、激烈战斗为主要玩法！", 
+                fileName: "烦人的村民.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/vkZxk2lO/5279971809d7010085ad6d0cbf36277d74449f6c_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "怪物大乱斗", 
+                author: "小寂寂寂", 
+                desc: "百分百还原！让你回到10年前的夏天！", 
+                fileName: "怪物大乱斗.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/95iFy33f/8042b5a7556269041a589a47735922aad970bb03_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "火影传说2.0", 
+                author: "eleaze", 
+                desc: "忍术、尾兽、晓组织……这一切不再是荧幕里的幻想！《火影之旅》整合包，带你踏入真正的忍者世界。从下忍到火影，掌握血继限界，挑战传说中的强者。你准备好，书写属于自己的忍道了吗？", 
+                fileName: "火影传说2.0.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/infkNeFN/0aa7b5912d99d82cf13693f58999f7711bc623f0_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "界王的1.18.2原初修真", 
+                author: "爱吃土豆的界王", 
+                desc: "修仙大世界", 
+                fileName: "界王的1.18.2原初修真-3.0导入版.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/vUYCtJkC/34db6868ebfc691c348051b06bd8ff4bb609802c_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "龙之冒险：新征程v2.4", 
+                author: "RuoLing", 
+                desc: "面对众多怪物的冒险之旅，你做好准备了吗？", 
+                fileName: "龙之冒险：新征程v2.4.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/EIrkPpcm/dadbf0b1713f98b6769d8a784ebbd2565fb48d6f_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "龙珠", 
+                author: "未知", 
+                desc: "一个以龙珠为主要内容的整合包", 
+                fileName: "龙珠.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/hdftlqfr/82592ba8ecf9c16e3d7249f28ba8d60a061e1cca_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "龙珠：全附属整合包", 
+                author: "liry", 
+                desc: "《龙珠：全附属整合包》 是一个以《七龙珠》动漫为题材、以 龙珠C（Dragon Block C） 为核心，集成了全部龙珠附属模组的大型Minecraft整合包。致力于在方块世界中还原最纯粹、最完整的龙珠体验。 ⭐ 核心特色 🔥 全种族·全变身 支持人类、纯种赛亚人、混血赛亚人、那美克星人、冰冻恶魔、魔人等多种族选择。从超级赛亚人到自我极意，全形态变身系统等你解锁。 🧩 全部龙珠附属模组 DBC扩展：新增两种龙珠、特色武器、自定义许愿神龙 Dragon Block C Additions：人造人沙鲁", 
+                fileName: "龙珠：全附属整合包.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/BRUCJVHu/670176427a9193658170654cf60a014cf294bd76_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "美国末日2整合包V3.4版", 
+                author: "乐奇喵", 
+                desc: "本整合包为类惊变整合包，主要内容就是城市探索、防御尸潮、制作枪械、末日求生。不过总体来说是一款以枪械和装备为主的刷怪爽包~", 
+                fileName: "美国末日2整合包V3.4版.zip", 
+                icon: "https://pic1.afdiancdn.com/user/a1359380612611eb825e52540025c377/common/8b37789eee2ae197153968941b22d844_w2560_h1440_s5117.png?imageView2/3/w/320/h/180", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "逆转未来2.2.0", 
+                author: "merlin204", 
+                desc: "一款将枪械/史诗战斗/铁魔法完美结合的整合包", 
+                fileName: "逆转未来2.2.0.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/vxAmfb3Y/0d663c6624c1882c03616adb9e1016a4d032427e.png", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "弑神之路2.1 泰坦再临！", 
+                author: "小寂寂寂", 
+                desc: "一款以泰坦，神器为主的整合包", 
+                fileName: "弑神之路2.1.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/7EpgxQ6b/6d6b20969c44e399efd2fbaaedc4b5e1daece141_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "弑神之路2.2:神器锻世", 
+                author: "小寂寂寂", 
+                desc: "专属定制泰坦模组 神器与泰坦的冒险整合包！完全不同的体验！", 
+                fileName: "弑神之路2.2.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/RJXsdJKi/958aa91d7ae0032e7c04104bd9dbde449cb36643_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1,418" 
+            },
+            { 
+                title: "替身觉醒_奇妙生存_4.05", 
+                author: "浪浪", 
+                desc: "JOJO主题大型生存冒险整合包", 
+                fileName: "替身觉醒_奇妙生存_4.05.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/4TjLc1hY/18c27cfe22504d737752c992f3ef201f97728f0d_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1.1万" 
+            },
+            { 
+                title: "无尽幸运方块大陆", 
+                author: "小寂寂寂", 
+                desc: "无尽幸运方块大陆：重生！原有基础上再加创作！增加星辉死神为BOSS！", 
+                fileName: "无尽幸运方块大陆.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/b6EjfrL3/b63b4fc197321f53e9c0ae304890d31fcd82c932_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1.1万" 
+            },
+            { 
+                title: "幸运方块赛道", 
+                author: "小寂寂寂", 
+                desc: "新春幸运方块赛道2.0！木鱼同款！6条赛道！超多幸运方块！祝大家新年快乐！", 
+                fileName: "幸运方块赛道.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/uYmN1IKB/ae15cc81de69557ea22fc5b413855eeed39b920e_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1.1万" 
+            },
+            { 
+                title: "元素觉醒1.4.6", 
+                author: "小寂寂寂", 
+                desc: "元素觉醒整合包！", 
+                fileName: "元素觉醒1.4.6.zip", 
+                icon: "https://i.mcmod.cn/modpack/cover/20260831/1788181699_7949_xxPt.jpg@480x300.jpg", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1.1万" 
+            },
+            { 
+                title: "远梦之棺", 
+                author: "P1nero", 
+                desc: "在本整合包中，你将扮演救世主，需要跟随守望者的指示，前往世界各地找回失落的火种，并回到主城点亮祭坛，最终启动仪式拯救世界！", 
+                fileName: "远梦之棺.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/g1Bj9aPx/857342b050efa349c4a0ed13ec1791a323a7f4a9_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1.1万" 
+            },
+            { 
+                title: "整合包--海上集装箱极限生存100天", 
+                author: "未知", 
+                desc: "唯有无尽的海洋，没有陆地，也没有救援。你孤身一人——至少你是这么认为的……", 
+                fileName: "整合包--海上集装箱极限生存100天.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/7uWmdW2v/d380688a6b710a6e6a8dcea53b2844e73eb5b160_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1.1万" 
+            },
+            { 
+                title: "终焉决斗NW-客户端-0.9.2-fix", 
+                author: "未知", 
+                desc: "史上最好玩的史诗级战斗整合包！！！", 
+                fileName: "终焉决斗NW-客户端-0.9.2-fix.zip", 
+                icon: "https://ts4.tc.mm.bing.net/th/id/OIP-C.MSpMTCNVvTxhK3ZrFXyBggAAAA?r=0&rs=1&pid=ImgDetMain&o=7&rm=3", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1.1万" 
+            },
+            { 
+                title: "自然之需", 
+                author: "未知", 
+                desc: "未满12不建议使用", 
+                fileName: "自然之需.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/DIFwaP8j/e66d3f5082994744e1196b70958b34210a527b27_96.webp", 
+                emoji: "🌌", 
+                tags: ["服务端+客户端", "冒险", "装备", "魔法", "Forge"], 
+                downloadCount: "1.1万" 
+            },
+            
+            // 视频文件
+            { 
+                title: "暗区回响混战-电视台", 
+                author: "慕何仁", 
+                desc: "神才能看懂的视频", 
+                fileName: "暗区回响混战-电视台.mp4", 
+                icon: "images/cover1.jpg",
+                emoji: "🎬",
+                tags: ["视频演示", "MP4"], 
+                downloadCount: "500" 
+            },
+            { 
+                title: "修仙传记 终焉", 
+                author: "血隐Void", 
+                desc: "以「小翔的修仙世界」为核心的中式修仙整合包。二十余重境界、身份灵根体质三重开局、炼丹炼器阵法秘境宗门纳虚六大系统，配合 Epic Fight 的动作战斗与自制神兵「诛仙」「终焉之花」。死亡入地府、择六道轮回。全中文，含 12+ 篇内置图文指南与完整主线任务", 
+                fileName: "修仙传记 终焉.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/Uq7Ryb0c/a732eb34a56a2c80a9078ecf70a0e1088b283209_96.webp", 
+                emoji: "🧸", 
+                tags: ["客户端", "战斗", "Forge", "NeoForge"], 
+                downloadCount: "1.9万" 
+            },
+            { 
+                title: "愚者", 
+                author: "流霜雾影", 
+                desc: "愚弄、伪装、欺诈，屠龙者终成恶龙。", 
+                fileName: "愚者.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/XMUypeti/b77acacf6b36a2ebac2ac9ec0492f89cc0fcfe10_96.webp", 
+                emoji: "🧸", 
+                tags: ["客户端", "战斗", "Forge", "NeoForge"], 
+                downloadCount: "1.9万" 
+            },
+             { 
+                title: "涟漪之篇·如涟漪之所见", 
+                author: "伊诺莉娅", 
+                desc: "以BOSS挑战与收集饰品为主的整合包", 
+                fileName: "涟漪之篇·如涟漪之所见.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/q9boUCzX/dc17099e69afdbca9d260ec8416d9c5899c898e9_96.webp", 
+                emoji: "🧸", 
+                tags: ["客户端", "战斗", "Forge", "NeoForge"], 
+                downloadCount: "1.9万" 
+            },
+             { 
+                title: "七七的小翔修仙世界0.3.377.30-混沌版", 
+                author: "爱喵喵的七", 
+                desc: "修炼、探险、斗法！逍遥世间！", 
+                fileName: "七七的小翔修仙世界0.3.338.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/4DkwwWET/b579d8ecac9e650d8083b6e0c19c8ffe31e95318_96.webp", 
+                emoji: "🧸", 
+                tags: ["客户端", "战斗", "Forge", "NeoForge"], 
+                downloadCount: "1.9万" 
+            },
+            { 
+                title: "无职转生", 
+                author: "eleaze", 
+                desc: "我的无职转生 —— 以《无职转生》为主题的 Minecraft 1.20.1 Forge 整合包。六面世界地图、八大城镇与冒险者公会完整还原，52 种魔法与剑术三流派自由修习，配合流畅的连招战斗与全程高帧优化。内置 7 章 44 个全中文任务，从布埃纳村的第一次咏唱，一路走到人神决战的终章。", 
+                fileName: "无职转生.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/q908uvcj/098b36a5a0f52af70b7fe425e0a195478e1ac07d_96.webp", 
+                emoji: "🧸", 
+                tags: ["客户端", "战斗", "Forge", "NeoForge"], 
+                downloadCount: "1.9万" 
+            },
+             { 
+                title: "亡者世界 - Deceasedcraft 现代都市僵尸启示录", 
+                author: "未知", 
+                desc: "探索、搜刮并一路射击，穿越被感染者肆虐的城市——这是一款僵尸天启整合包。掌握科技树，合成更精良、更强大的装备，最终勇闯放射性辐射土壤，寻找疫苗", 
+                fileName: "亡者世界.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/PRsqHZRu/c54523890585c6e23aa70d13dc1cb612c09e2295_96.webp", 
+                emoji: "🧸", 
+                tags: ["客户端", "战斗", "Forge", "NeoForge"], 
+                downloadCount: "1.9万" 
+            },
+             { 
+                title: "拔刀剑传说-复刻", 
+                author: "一个小寂", 
+                desc: "拔刀剑传说 木鱼同款！上百把拔刀剑！收集了几乎所有拔刀剑！生存可玩！", 
+                fileName: "拔刀剑整合包v1.0.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/xmdAfsp6/bf86b9c9b8bbe1fe530b2722c6ceed2b797c5aae_96.webp", 
+                emoji: "🧸", 
+                tags: ["客户端", "战斗", "Forge", "1.7.10版本"], 
+                downloadCount: "1.9万" 
+            },
+            { 
+                title: "乌托邦探险之旅", 
+                author: "Limit小火柴", 
+                desc: "乌托邦探险之旅", 
+                fileName: "乌托邦探险之旅.zip", 
+                icon: "https://cdn.bbsmc.net/bbsmc/data/1p2TFl6X/4bf2e3d0f2c3b7ea0bb6f8c51b40ec9d43697ad7_96.webp", 
+                emoji: "🧸", 
+                tags: ["客户端", "战斗", "Forge", "1.7.10版本"], 
+                downloadCount: "1.9万" 
+            }
+        ];
+
+        const cardList = document.getElementById('cardList');
+        const searchInput = document.getElementById('searchInput');
+        const noResult = document.getElementById('noResult');
+        const videoContainer = document.getElementById('mVideoContainer');
+        const videoPlayer = document.getElementById('mVideoPlayer');
+
+        // 判断是否是视频
+        function isVideo(fileName) {
+            const lowerName = fileName.toLowerCase();
+            return lowerName.endsWith('.mp4') || lowerName.endsWith('.webm') || lowerName.endsWith('.mkv') || lowerName.endsWith('.mov');
+        }
+
+        // 强制直接下载文件（不跳转网盘）
+        function forceDownload(fileName) {
+            // encodeURIComponent 会处理中文和特殊符号，确保路径正确
+            const safeUrl = encodeURIComponent(fileName);
+            const a = document.createElement('a');
+            a.href = safeUrl;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        function renderCards(dataToRender) {
+            cardList.innerHTML = ''; 
+            if (dataToRender.length === 0) {
+                noResult.style.display = 'block';
+            } else {
+                noResult.style.display = 'none';
+            }
+
+            dataToRender.forEach((item) => {
+                const originalIndex = fileData.indexOf(item); 
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.style.cursor = 'pointer'; 
+
+                card.addEventListener('click', (e) => {
+                    if (e.target.tagName.toLowerCase() === 'button' || e.target.classList.contains('watch-btn')) return; 
+                    openModal(originalIndex); 
+                });
+
+                const iconHtml = item.icon ? `<img src="${item.icon}" alt="icon">` : `<span class="emoji-icon">${item.emoji || '📄'}</span>`;
+                const tagsHtml = item.tags.map(tag => `<span class="tag">${tag}</span>`).join('');
+                
+                let btnHtml = '';
+                if (isVideo(item.fileName)) {
+                    btnHtml = `<button onclick="event.stopPropagation(); openModal(${originalIndex});" class="watch-btn">观看</button>`;
+                } else {
+                    btnHtml = `<button onclick="event.stopPropagation(); forceDownload('${item.fileName}')" class="download-btn">下载</button>`;
+                }
+
+                card.innerHTML = `
+                    <div class="card-icon">${iconHtml}</div>
+                    <div class="card-content">
+                        <div class="card-title-row">
+                            <div>
+                                <div class="card-title">${item.title}</div>
+                                <div class="card-author">by ${item.author}</div>
+                            </div>
+                            <div class="card-action">
+                                ${btnHtml}
+                                <div style="font-size:12px; color:#888; margin-top:5px;">↓ ${item.downloadCount} 次播放/下载</div>
+                            </div>
+                        </div>
+                        <div class="card-desc">${item.desc}</div>
+                        <div class="card-tags">${tagsHtml}</div>
+                    </div>
+                `;
+                cardList.appendChild(card);
+            });
+        }
+
+        renderCards(fileData);
+
+        searchInput.addEventListener('input', function(e) {
+            const keyword = e.target.value.toLowerCase().trim();
+            const filteredData = fileData.filter(item => {
+                return item.title.toLowerCase().includes(keyword) || item.author.toLowerCase().includes(keyword);
+            });
+            renderCards(filteredData);
+        });
+
+        function openModal(index) {
+            const item = fileData[index];
+            const safeUrl = encodeURIComponent(item.fileName);
+            
+            document.getElementById('mTitle').innerText = item.title;
+            document.getElementById('mAuthor').innerText = "by " + item.author;
+            document.getElementById('mDesc').innerText = item.desc;
+            document.getElementById('mCount').innerText = item.downloadCount;
+            document.getElementById('mTags').innerHTML = item.tags.map(tag => `<span class="tag">${tag}</span>`).join('');
+            
+            const iconHtml = item.icon ? `<img src="${item.icon}" alt="icon">` : `<span class="emoji-icon">${item.emoji || '📄'}</span>`;
+            document.getElementById('mIcon').innerHTML = iconHtml;
+            
+            const mBtn = document.getElementById('mBtn');
+            mBtn.onclick = function() { forceDownload(item.fileName); };
+
+            if (isVideo(item.fileName)) {
+                videoContainer.style.display = 'block'; 
+                videoPlayer.src = safeUrl; 
+                mBtn.innerText = "下载视频到本地"; 
+            } else {
+                videoContainer.style.display = 'none'; 
+                videoPlayer.src = ''; 
+                mBtn.innerText = "下载到本地"; 
+            }
+
+            document.getElementById('detailModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('detailModal').classList.remove('active');
+            videoPlayer.pause(); 
+            videoPlayer.src = ''; 
+        }
+
+        document.getElementById('detailModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+    </script>
+</body>
+</html>
